@@ -1,0 +1,27 @@
+version: "3.9"
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: change-me
+    depends_on: [postgres, redis]
+
+  redis_consumer:
+    build: .
+    command: python -m budget.entrypoints.redis_eventconsumer
+    depends_on: [postgres, redis]
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: budget
+      POSTGRES_PASSWORD: budget
+      POSTGRES_DB: budget
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
