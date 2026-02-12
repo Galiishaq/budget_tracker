@@ -163,7 +163,7 @@ class FakeBudgetRepository(AbstractBudgetRepository):
     def find_by_category(
         self, user_id: UUID, category: str, period: str
     ) -> Optional[model.Budget]:
-        return next(
+        budget = next(
             (
                 b for b in self._budgets
                 if b.user_id == user_id
@@ -172,3 +172,6 @@ class FakeBudgetRepository(AbstractBudgetRepository):
             ),
             None,
         )
+        if budget:
+            self.seen.add(budget)
+        return budget
