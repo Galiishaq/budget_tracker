@@ -24,6 +24,9 @@ class Money:
         assert self.currency == other.currency
         return Money(self.amount - other.amount, self.currency)
 
+    def __composite_values__(self):
+        return self.amount, self.currency
+
 
 @dataclass(frozen=True)
 class Email:
