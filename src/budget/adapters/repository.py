@@ -4,8 +4,12 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
 from budget.domain import model
 from budget.domain.model import TransactionType
+from budget.adapters.orm import transactions_table, budgets_table, users_table
 
 
 class AbstractUserRepository(ABC):
@@ -172,6 +176,104 @@ class FakeBudgetRepository(AbstractBudgetRepository):
             ),
             None,
         )
+        if budget:
+            self.seen.add(budget)
+        return budget
+
+
+# ── SQLAlchemy implementations ────────────────────────────────────────────────
+
+class SqlAlchemyUserRepository(AbstractUserRepository):
+    def __init__(self, session: Session):
+        super().__init__()
+        self.session = session
+
+    def _add(self, user: model.User):
+        self.session.add(user)
+
+    def _get_by_id(self, user_id: UUID) -> Optional[model.User]:
+        return self.session.get(model.User, user_id)
+
+    def get_by_email(self, email: str) -> Optional[model.User]:
+        user = self.session.execute(
+            select(model.User).where(users_table.c.email == email)
+        ).scalar_one_or_none()
+        if user:
+            self.seen.add(user)
+        return user
+
+
+class SqlAlchemyTransactionRepository(AbstractTransactionRepository):
+    def __init__(self, session: Session):
+        super().__init__()
+        self.session = session
+
+    def _add(self, tx: model.Transaction):
+        self.session.add(tx)
+
+    def _get_by_id(self, tx_id: UUID) -> Optional[model.Transaction]:
+        return self.session.get(model.Transaction, tx_id)
+
+    def list_by_user(self, user_id: UUID, **filters) -> list:
+        stmt = select(model.Transaction).where(
+            transactions_table.c.user_id == user_id
+        )
+        if filters.get("category"):
+            stmt = stmt.where(transactions_table.c.category == filters["category"])
+        if filters.get("type"):
+            stmt = stmt.where(transactions_table.c.type == filters["type"])
+        if filters.get("from_date"):
+            stmt = stmt.where(transactions_table.c.date >= filters["from_date"])
+        if filters.get("to_date"):
+            stmt = stmt.where(transactions_table.c.date <= filters["to_date"])
+        return list(self.session.execute(stmt).scalars())
+
+    def sum_by_category(
+        self, user_id: UUID, category: str, from_date: date, to_date: date
+    ) -> Decimal:
+        result = self.session.execute(
+            select(func.sum(transactions_table.c.amount)).where(
+                transactions_table.c.user_id == user_id,
+                transactions_table.c.category == category,
+                transactions_table.c.type == "expense",
+                transactions_table.c.date >= from_date,
+                transactions_table.c.date <= to_date,
+            )
+        ).scalar()
+        return result or Decimal("0")
+
+    def remove(self, tx: model.Transaction):
+        self.session.delete(tx)
+
+
+class SqlAlchemyBudgetRepository(AbstractBudgetRepository):
+    def __init__(self, session: Session):
+        super().__init__()
+        self.session = session
+
+    def _add(self, budget: model.Budget):
+        self.session.add(budget)
+
+    def _get_by_id(self, budget_id: UUID) -> Optional[model.Budget]:
+        return self.session.get(model.Budget, budget_id)
+
+    def list_by_user(self, user_id: UUID) -> list:
+        return list(
+            self.session.execute(
+                select(model.Budget).where(budgets_table.c.user_id == user_id)
+            ).scalars()
+        )
+
+    def find_by_category(
+        self, user_id: UUID, category: str, period: str
+    ) -> Optional[model.Budget]:
+        budget = self.session.execute(
+            select(model.Budget).where(
+                budgets_table.c.user_id == user_id,
+                budgets_table.c.category == category,
+                budgets_table.c.period == period,
+            )
+        ).scalar_one_or_none()
         if budget:
             self.seen.add(budget)
         return budget
