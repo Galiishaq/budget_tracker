@@ -1,5 +1,8 @@
 from abc import ABC, abstractmethod
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
 from budget.adapters.repository import (
     AbstractBudgetRepository,
     AbstractTransactionRepository,
@@ -7,6 +10,9 @@ from budget.adapters.repository import (
     FakeBudgetRepository,
     FakeTransactionRepository,
     FakeUserRepository,
+    SqlAlchemyBudgetRepository,
+    SqlAlchemyTransactionRepository,
+    SqlAlchemyUserRepository,
 )
 
 
@@ -58,3 +64,30 @@ class FakeUnitOfWork(AbstractUnitOfWork):
 
     def rollback(self):
         pass
+
+
+class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
+    def __init__(self, session_factory):
+        self.session_factory = session_factory
+
+    def __enter__(self):
+        self.session: Session = self.session_factory()
+        self.users = SqlAlchemyUserRepository(self.session)
+        self.transactions = SqlAlchemyTransactionRepository(self.session)
+        self.budgets = SqlAlchemyBudgetRepository(self.session)
+        return super().__enter__()
+
+    def __exit__(self, *args):
+        super().__exit__(*args)
+        self.session.close()
+
+    def _commit(self):
+        self.session.commit()
+
+    def rollback(self):
+        self.session.rollback()
+
+
+def create_session_factory(db_url: str):
+    engine = create_engine(db_url)
+    return sessionmaker(bind=engine)
