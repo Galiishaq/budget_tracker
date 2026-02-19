@@ -232,7 +232,7 @@ class SqlAlchemyTransactionRepository(AbstractTransactionRepository):
         self, user_id: UUID, category: str, from_date: date, to_date: date
     ) -> Decimal:
         result = self.session.execute(
-            select(func.sum(transactions_table.c.amount)).where(
+            select(func.sum(transactions_table.c.raw_amount)).where(
                 transactions_table.c.user_id == user_id,
                 transactions_table.c.category == category,
                 transactions_table.c.type == "expense",

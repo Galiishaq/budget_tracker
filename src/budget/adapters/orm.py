@@ -83,8 +83,8 @@ transactions_table = Table(
     metadata,
     Column("id", UUIDType, primary_key=True),
     Column("user_id", UUIDType, nullable=False),
-    Column("amount", Numeric(12, 2), nullable=False),
-    Column("currency", String(10), default="GHS"),
+    Column("amount", Numeric(12, 2), key="raw_amount", nullable=False),
+    Column("currency", String(10), key="raw_currency", default="GHS"),
     Column("type", TransactionTypeCol, nullable=False),
     Column("category", CategoryType, nullable=False),
     Column("date", Date, nullable=False),
@@ -116,12 +116,11 @@ def start_mappers():
     mapper_registry.map_imperatively(
         model.Transaction,
         transactions_table,
-        include_properties=["id", "user_id", "type", "category", "date", "note"],
         properties={
             "amount": composite(
                 model.Money,
-                transactions_table.c.amount,
-                transactions_table.c.currency,
+                transactions_table.c.raw_amount,
+                transactions_table.c.raw_currency,
             ),
         },
     )
@@ -129,7 +128,6 @@ def start_mappers():
     mapper_registry.map_imperatively(
         model.Budget,
         budgets_table,
-        include_properties=["id", "user_id", "category", "period"],
         properties={
             "limit": composite(
                 model.Money,
