@@ -1,5 +1,7 @@
+import smtplib
 from abc import ABC, abstractmethod
 from decimal import Decimal
+from email.mime.text import MIMEText
 
 
 class AbstractNotifications(ABC):
@@ -10,6 +12,33 @@ class AbstractNotifications(ABC):
     def send_budget_alert(
         self, to_email: str, category: str, percent: Decimal, limit: Decimal
     ): ...
+
+
+class SmtpNotifications(AbstractNotifications):
+    def __init__(self, host: str, port: int, from_addr: str):
+        self._host = host
+        self._port = port
+        self._from = from_addr
+
+    def _send(self, to: str, subject: str, body: str):
+        msg = MIMEText(body)
+        msg["Subject"] = subject
+        msg["From"] = self._from
+        msg["To"] = to
+        with smtplib.SMTP(self._host, self._port) as server:
+            server.sendmail(self._from, [to], msg.as_string())
+
+    def send_welcome(self, to_email: str):
+        self._send(to_email, "Welcome to Budget Tracker", "Your account is ready.")
+
+    def send_budget_alert(
+        self, to_email: str, category: str, percent: Decimal, limit: Decimal
+    ):
+        body = (
+            f"You have used {percent:.1f}% of your {category} budget "
+            f"(limit: {limit})."
+        )
+        self._send(to_email, f"Budget alert: {category}", body)
 
 
 class FakeNotifications(AbstractNotifications):
