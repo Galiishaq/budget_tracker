@@ -1,0 +1,34 @@
+from functools import lru_cache
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from budget.bootstrap import bootstrap
+from budget.service_layer.errors import InvalidCredentials
+from budget.service_layer.messagebus import MessageBus
+
+_bearer = HTTPBearer()
+
+
+@lru_cache(maxsize=1)
+def get_bus() -> MessageBus:
+    return bootstrap()
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    bus: MessageBus = Depends(get_bus),
+) -> str:
+    try:
+        user_id = bus.dependencies["token_issuer"].decode(credentials.credentials)
+    except InvalidCredentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+        )
+    return user_id
