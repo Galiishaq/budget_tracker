@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Column, Date, MetaData, Numeric, String, Table
+from sqlalchemy import Column, Date, MetaData, Numeric, String, Table, event
 from sqlalchemy.orm import composite, registry
 from sqlalchemy.types import TypeDecorator
 
@@ -136,3 +136,15 @@ def start_mappers():
             ),
         },
     )
+
+    @event.listens_for(model.User, "load")
+    def user_load(user, _):
+        user.events = []
+
+    @event.listens_for(model.Transaction, "load")
+    def transaction_load(transaction, _):
+        transaction.events = []
+
+    @event.listens_for(model.Budget, "load")
+    def budget_load(budget, _):
+        budget.events = []
