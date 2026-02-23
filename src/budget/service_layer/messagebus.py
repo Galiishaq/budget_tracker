@@ -34,8 +34,9 @@ def inject_and_call(handler: Callable, message, dependencies: dict):
 
 
 class MessageBus:
-    def __init__(self, uow: AbstractUnitOfWork, notifications, hasher, token_issuer):
+    def __init__(self, uow: AbstractUnitOfWork, notifications, hasher, token_issuer, publish=None):
         self.uow = uow
+        self._publish = publish
         self.dependencies = {
             "uow": uow,
             "notifications": notifications,
@@ -53,7 +54,11 @@ class MessageBus:
                 results.append(result)
             elif isinstance(msg, events.Event):
                 self._handle_event(msg)
-            self.queue.extend(self.uow.collect_new_events())
+            new_events = list(self.uow.collect_new_events())
+            self.queue.extend(new_events)
+            if self._publish:
+                for event in new_events:
+                    self._publish(event)
         return results
 
     def _handle_command(self, cmd: commands.Command):
