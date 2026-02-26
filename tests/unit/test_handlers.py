@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from budget.domain import commands, model
 from budget.adapters.notifications import FakeNotifications
+from budget.bootstrap import bootstrap
 from budget.service_layer.unit_of_work import FakeUnitOfWork
 from budget.service_layer.messagebus import MessageBus
 from budget.service_layer.errors import (
@@ -29,13 +30,16 @@ class FakeTokenIssuer:
         return f"token:{user_id}"
 
 
-def make_bus(uow=None, notifications=None):
-    return MessageBus(
+def make_bus(uow=None, notifications=None) -> MessageBus:
+    container = bootstrap(
+        start_orm=False,
         uow=uow or FakeUnitOfWork(),
-        notifications=notifications or FakeNotifications(),
-        hasher=FakeHasher(),
-        token_issuer=FakeTokenIssuer(),
+        _notifications=notifications or FakeNotifications(),
+        _hasher=FakeHasher(),
+        _token_issuer=FakeTokenIssuer(),
+        _publish=lambda e: None,
     )
+    return container.bus
 
 
 # ── register_user ─────────────────────────────────────────────────────────────

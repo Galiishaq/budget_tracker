@@ -11,11 +11,15 @@ services:
 
   redis_consumer:
     build: .
-    command: python -m budget.entrypoints.redis_eventconsumer
+    command: python -m budget.entrypoints.consumer
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: change-me
     depends_on: [postgres, redis]
 
   postgres:
-    image: postgres:15
+    image: docker.io/library/postgres:15
     environment:
       POSTGRES_USER: budget
       POSTGRES_PASSWORD: budget
@@ -23,5 +27,5 @@ services:
     ports: ["5432:5432"]
 
   redis:
-    image: redis:7
+    image: docker.io/library/redis:7
     ports: ["6379:6379"]

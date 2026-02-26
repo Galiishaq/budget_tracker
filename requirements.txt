@@ -1,5 +1,4 @@
-fastapi>=0.110
-uvicorn[standard]
+fastapi[standard]>=0.111
 sqlalchemy>=2.0
 psycopg2-binary
 alembic
