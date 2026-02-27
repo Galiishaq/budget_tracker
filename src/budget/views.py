@@ -101,3 +101,24 @@ def budget_status(
         "remaining": limit - spent,
         "percent_used": percent,
     }
+
+
+def spending_summary(
+    user_id: UUID,
+    from_date: date,
+    to_date: date,
+    uow: AbstractUnitOfWork,
+) -> list[dict]:
+    """Total spending per category in the given date range, highest first."""
+    with uow:
+        rows = uow.session.execute(
+            text(
+                "SELECT category, SUM(amount) AS total, COUNT(id) AS count"
+                " FROM transactions"
+                " WHERE user_id = :user_id AND type = 'expense'"
+                " AND date >= :from_date AND date <= :to_date"
+                " GROUP BY category ORDER BY total DESC"
+            ),
+            {"user_id": str(user_id), "from_date": from_date, "to_date": to_date},
+        )
+    return [dict(r._mapping) for r in rows]
