@@ -16,6 +16,7 @@ from budget.service_layer.unit_of_work import AbstractUnitOfWork, SqlAlchemyUnit
 class AppContainer:
     bus: messagebus.MessageBus
     token_issuer: JWTIssuer
+    session_factory: object
 
 
 def inject_dependencies(handler: Callable, dependencies: dict) -> Callable:
@@ -98,4 +99,5 @@ def bootstrap(
         publish=publish_fn,
     )
 
-    return AppContainer(bus=bus, token_issuer=token_issuer)
+    session_factory = getattr(uow, "session_factory", None)
+    return AppContainer(bus=bus, token_issuer=token_issuer, session_factory=session_factory)

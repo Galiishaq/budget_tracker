@@ -11,9 +11,11 @@ from budget.domain.commands import (
     RecordTransaction,
     UpdateTransaction,
 )
-from budget.entrypoints.dependencies import get_bus, get_current_user_id
+from budget.entrypoints.dependencies import get_bus, get_current_user_id, get_uow
 from budget.service_layer.errors import TransactionNotFound
 from budget.service_layer.messagebus import MessageBus
+from budget.service_layer.unit_of_work import SqlAlchemyUnitOfWork
+from budget import views
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -34,6 +36,32 @@ class UpdateTransactionRequest(BaseModel):
 
 class CategoriseRequest(BaseModel):
     category: str
+
+
+@router.get("")
+def get_transactions(
+    user_id: str = Depends(get_current_user_id),
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    category: str = Query(None),
+    type: str = Query(None),
+    from_date: date = Query(None),
+    to_date: date = Query(None),
+):
+    return views.list_transactions(
+        UUID(user_id), uow,
+        category=category, type=type,
+        from_date=from_date, to_date=to_date,
+    )
+
+
+@router.get("/summary")
+def get_spending_summary(
+    from_date: date = Query(...),
+    to_date: date = Query(...),
+    user_id: str = Depends(get_current_user_id),
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+):
+    return views.spending_summary(UUID(user_id), from_date, to_date, uow)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

@@ -75,7 +75,7 @@ def e2e_client(e2e_engine):
         publish=lambda e: None,
     )
 
-    container = AppContainer(bus=bus, token_issuer=token_issuer)
+    container = AppContainer(bus=bus, token_issuer=token_issuer, session_factory=session_factory)
     app.dependency_overrides[get_container] = lambda: container
     with TestClient(app) as client:
         yield client
