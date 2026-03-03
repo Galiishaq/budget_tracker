@@ -1,7 +1,10 @@
+import logging
 import smtplib
 from abc import ABC, abstractmethod
 from decimal import Decimal
 from email.mime.text import MIMEText
+
+logger = logging.getLogger(__name__)
 
 
 class AbstractNotifications(ABC):
@@ -25,8 +28,11 @@ class SmtpNotifications(AbstractNotifications):
         msg["Subject"] = subject
         msg["From"] = self._from
         msg["To"] = to
-        with smtplib.SMTP(self._host, self._port) as server:
-            server.sendmail(self._from, [to], msg.as_string())
+        try:
+            with smtplib.SMTP(self._host, self._port) as server:
+                server.sendmail(self._from, [to], msg.as_string())
+        except (OSError, smtplib.SMTPException) as exc:
+            logger.warning("Email not sent to %s (%s: %s)", to, type(exc).__name__, exc)
 
     def send_welcome(self, to_email: str):
         self._send(to_email, "Welcome to Budget Tracker", "Your account is ready.")

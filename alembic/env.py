@@ -8,12 +8,15 @@ from alembic import context
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from budget.adapters.orm import metadata, start_mappers
+from budget.config import get_postgres_uri
 
 start_mappers()
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
+
+config.set_main_option("sqlalchemy.url", get_postgres_uri())
 
 target_metadata = metadata
 
